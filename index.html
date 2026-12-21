@@ -165,6 +165,14 @@
       border-radius: 14px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
+    .media-video {
+      display: block;
+      max-width: 260px;
+      width: 100%;
+      border-radius: 14px;
+      background: #000;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
     .media-emoji {
       display: block;
       width: 112px;
@@ -180,7 +188,8 @@
       border-radius: 14px;
       overflow: visible;
     }
-    .bubble.media-only .media-photo {
+    .bubble.media-only .media-photo,
+    .bubble.media-only .media-video {
       border-radius: 14px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
     }
@@ -273,7 +282,7 @@
     let messages = [];
     const bracketRe = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
     const dateRe = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
-    const tagRe = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
+    const tagRe = /\[(사진|이모티콘|동영상)\s*:\s*([^\]]+)\]/g;
 
     const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
@@ -316,8 +325,12 @@
         const kind = m[1];
         const fileName = m[2].trim();
         const src = CONFIG.mediaDir + encodeURIComponent(fileName);
-        const cls = kind === "사진" ? "media-photo" : "media-emoji";
-        html += `<img class="${cls}" src="${src}" alt="${esc(fileName)}" loading="lazy" />`;
+        if (kind === "동영상") {
+          html += `<video class="media-video" src="${src}" controls playsinline preload="metadata"></video>`;
+        } else {
+          const cls = kind === "사진" ? "media-photo" : "media-emoji";
+          html += `<img class="${cls}" src="${src}" alt="${esc(fileName)}" loading="lazy" />`;
+        }
         last = tagRe.lastIndex;
       }
       if (last < raw.length) html += esc(raw.slice(last));
@@ -340,7 +353,7 @@
         if (!group) return;
         const firstTime = group.msgs.find(m => m.time)?.time || "";
         const rows = group.msgs.map((msg) => {
-          const isMediaOnly = /^\s*\[(?:사진|이모티콘)\s*:[^\]]+\]\s*$/.test(msg.text);
+          const isMediaOnly = /^\s*\[(?:사진|이모티콘|동영상)\s*:[^\]]+\]\s*$/.test(msg.text);
           return `<div class="bubble-row"><div class="bubble${isMediaOnly ? " media-only" : ""}">${renderBody(msg.text)}</div></div>`;
         }).join("");
         html += `<div class="group"><img class="avatar" src="${CONFIG.avatar}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span>${firstTime ? `<span class="header-time">${esc(firstTime)}</span>` : ""}</div>${rows}</div></div>`;
