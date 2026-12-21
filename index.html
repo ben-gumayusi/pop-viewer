@@ -277,8 +277,8 @@
       <div class="drawer-row">
         <label class="chip-btn">① 대화 .txt/.json<input type="file" id="chatInput" accept=".txt,.json" /></label>
         <label class="chip-btn">② 사진·이모티콘 폴더<input type="file" id="mediaFolderInput" webkitdirectory directory multiple /></label>
-        <label class="chip-btn">③ 배경 이미지<input type="file" id="bgInput" accept="image/*" /></label>
-        <label class="chip-btn">④ 프로필 사진<input type="file" id="avatarInput" accept="image/*" /></label>
+        <label class="chip-btn">③ 배경 이미지 변경<input type="file" id="bgInput" accept="image/*" /></label>
+        <label class="chip-btn">④ 프로필 사진 변경<input type="file" id="avatarInput" accept="image/*" /></label>
         <button class="chip-btn" id="exportBtn" type="button">JSON 저장</button>
       </div>
       <div class="drawer-row">
@@ -289,8 +289,8 @@
 
     <main class="chat-stream" id="chatStream">
       <div class="empty-hint">
-        위 <strong>① 대화 .txt/.json</strong>과 <strong>② 사진·이모티콘 폴더</strong>를 선택하세요.<br />
-        배경 사진(<strong>③</strong>)과 프로필(<strong>④</strong>)을 넣으면 캡처 화면과 같은 레이아웃으로 표시됩니다.
+        배경과 프로필이 기본으로 적용되어 있습니다.<br />
+        위 <strong>① 대화 .txt/.json</strong>과 <strong>② 사진·이모티콘 폴더</strong>를 선택하세요.
       </div>
     </main>
 
@@ -301,14 +301,21 @@
   </div>
 
   <script>
+    // ★ 기본 배경·프로필 파일 이름 (저장소에 올린 파일명과 똑같이 맞추세요)
+    const DEFAULT_BG = "./bg.jpg";
+    const DEFAULT_AVATAR = "./avatar.jpg";
+
     let messages = [];
-    let avatarUrl = "";
+    let avatarUrl = DEFAULT_AVATAR;
     const mediaMap = new Map();
     const bracketRe = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
     const dateRe = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
     const tagRe = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
 
     const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+    // 페이지 열리자마자 기본 배경 적용
+    document.getElementById("bgLayer").style.backgroundImage = `url("${DEFAULT_BG}")`;
 
     function parseTxt(text) {
       const out = [];
@@ -369,7 +376,7 @@
           const showTime = idx === group.msgs.length - 1 && msg.time;
           return `<div class="bubble-row"><div class="bubble">${renderBody(msg.text)}</div>${showTime ? `<span class="time-lbl">${esc(msg.time)}</span>` : ""}</div>`;
         }).join("");
-        html += `<div class="group"><img class="avatar" src="${avatarUrl || ""}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span></div>${rows}</div></div>`;
+        html += `<div class="group"><img class="avatar" src="${avatarUrl}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span></div>${rows}</div></div>`;
         group = null;
       };
 
