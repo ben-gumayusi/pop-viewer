@@ -27,9 +27,10 @@
       min-height: 100dvh;
       margin: 0 auto;
       position: relative;
+      z-index: 1;
       display: flex;
       flex-direction: column;
-      background: var(--bg-fallback);
+      background: transparent;
       overflow-x: clip;
       box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
     }
@@ -81,6 +82,7 @@
       color: #141414;
       font-size: 10px;
       font-weight: 800;
+      flex-shrink: 0;
     }
     .room-sub { font-size: 11px; color: rgba(255, 255, 255, 0.8); }
     .chat-stream {
@@ -133,6 +135,12 @@
       margin-bottom: 1px;
     }
     .sender-name { font-weight: 700; color: #fff; }
+    .header-time {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.85);
+      margin-left: 2px;
+      font-weight: 500;
+    }
     .bubble-row {
       display: flex;
       align-items: flex-end;
@@ -150,13 +158,6 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
     }
     .group .bubble-row:first-of-type .bubble { border-top-left-radius: 4px; }
-    .time-lbl {
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.88);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-      flex-shrink: 0;
-      padding-bottom: 2px;
-    }
     .media-photo {
       display: block;
       max-width: 260px;
@@ -172,7 +173,6 @@
       background: transparent;
       box-shadow: none;
     }
-    /* 사진·이모티콘 단독 메시지 말풍선 제거 */
     .bubble.media-only {
       background: transparent;
       padding: 0;
@@ -245,7 +245,7 @@
             <span id="roomTitle">HLE_Gumayusi</span>
             <span style="font-size:12px;opacity:.8;">⌄</span>
           </div>
-          <div class="room-sub" id="roomSub">함께한지 370일</div>
+          <div class="room-sub" id="roomSub">함께한지 1일</div>
         </div>
       </div>
     </header>
@@ -263,7 +263,7 @@
   <script>
     const CONFIG = {
       roomName: "HLE_Gumayusi",
-      subText: "함께한지 370일",
+      startDate: "2025-01-08",
       bg: "./bg.jpg",
       avatar: "./avatar.jpg",
       chatFile: "./chat.txt",
@@ -277,8 +277,18 @@
 
     const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
+    function getTogetherDays(startIso) {
+      const [y, m, d] = startIso.split("-").map(Number);
+      const start = new Date(y, m - 1, d);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.floor((today - start) / 86400000) + 1;
+      return Math.max(1, diffDays);
+    }
+
     document.getElementById("bgLayer").style.backgroundImage = `url("${CONFIG.bg}")`;
     document.getElementById("roomTitle").textContent = CONFIG.roomName;
+    document.getElementById("roomSub").textContent = `함께한지 ${getTogetherDays(CONFIG.startDate)}일`;
 
     function parseTxt(text) {
       const out = [];
@@ -318,8 +328,7 @@
       const q = document.getElementById("quickSearch").value.trim().toLowerCase();
       const stream = document.getElementById("chatStream");
       const items = messages.filter(i => i.type === "date" ? !q : (!q || i.text.toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
-      const msgTotal = items.filter(i => i.type === "msg").length;
-      document.getElementById("roomSub").textContent = `${CONFIG.subText} · 메시지 ${msgTotal}개`;
+      document.getElementById("roomSub").textContent = `함께한지 ${getTogetherDays(CONFIG.startDate)}일`;
 
       if (!items.length) {
         stream.innerHTML = `<div class="empty-hint">표시할 메시지가 없습니다.</div>`;
@@ -329,13 +338,12 @@
       let html = "", group = null;
       const flush = () => {
         if (!group) return;
-        const rows = group.msgs.map((msg, idx) => {
-          const prevTime = idx > 0 ? group.msgs[idx - 1].time : null;
-          const showTime = msg.time && msg.time !== prevTime;
+        const firstTime = group.msgs.find(m => m.time)?.time || "";
+        const rows = group.msgs.map((msg) => {
           const isMediaOnly = /^\s*\[(?:사진|이모티콘)\s*:[^\]]+\]\s*$/.test(msg.text);
-          return `<div class="bubble-row"><div class="bubble${isMediaOnly ? " media-only" : ""}">${renderBody(msg.text)}</div>${showTime ? `<span class="time-lbl">${esc(msg.time)}</span>` : ""}</div>`;
+          return `<div class="bubble-row"><div class="bubble${isMediaOnly ? " media-only" : ""}">${renderBody(msg.text)}</div></div>`;
         }).join("");
-        html += `<div class="group"><img class="avatar" src="${CONFIG.avatar}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span></div>${rows}</div></div>`;
+        html += `<div class="group"><img class="avatar" src="${CONFIG.avatar}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span>${firstTime ? `<span class="header-time">${esc(firstTime)}</span>` : ""}</div>${rows}</div></div>`;
         group = null;
       };
 
