@@ -85,6 +85,19 @@
       flex-shrink: 0;
     }
     .room-sub { font-size: 11px; color: rgba(255, 255, 255, 0.8); }
+    .nick-btn {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .nick-btn:hover { background: rgba(255, 255, 255, 0.24); }
     .chat-stream {
       position: relative;
       z-index: 5;
@@ -242,6 +255,69 @@
       line-height: 1.6;
       text-align: center;
     }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 17, 20, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 22px 20px 18px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .modal-title {
+      margin: 0 0 6px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #141414;
+    }
+    .modal-desc {
+      margin: 0 0 14px;
+      font-size: 12px;
+      color: #555;
+      line-height: 1.5;
+    }
+    .modal-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #d0d5dd;
+      font-size: 14px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .modal-input:focus { border-color: #141414; }
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #d0d5dd;
+      background: #fff;
+      color: #141414;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .modal-btn.primary {
+      background: #141414;
+      color: #fff;
+      border-color: #141414;
+    }
   </style>
 </head>
 <body>
@@ -257,6 +333,7 @@
           <div class="room-sub" id="roomSub">함께한지 1일</div>
         </div>
       </div>
+      <button class="nick-btn" type="button" id="openNickBtn">닉네임 설정</button>
     </header>
 
     <main class="chat-stream" id="chatStream">
@@ -269,6 +346,18 @@
     </form>
   </div>
 
+  <div class="modal-backdrop" id="nickModal" role="dialog" aria-modal="true" aria-labelledby="nickModalTitle">
+    <form class="modal-card" id="nickForm">
+      <h2 class="modal-title" id="nickModalTitle">불릴 닉네임을 입력하세요</h2>
+      <p class="modal-desc">대화 속 <strong>@@</strong> 자리에 입력한 닉네임이 자동으로 표시됩니다.<br>비워두면 <strong>@@</strong> 그대로 보입니다.</p>
+      <input class="modal-input" type="text" id="nickInput" placeholder="예: 민지" maxlength="20" />
+      <div class="modal-actions">
+        <button class="modal-btn" type="button" id="skipNickBtn">건너뛰기</button>
+        <button class="modal-btn primary" type="submit">적용</button>
+      </div>
+    </form>
+  </div>
+
   <script>
     const CONFIG = {
       roomName: "HLE_Gumayusi",
@@ -276,7 +365,10 @@
       bg: "./bg.jpg",
       avatar: "./avatar.jpg",
       chatFile: "./chat.txt",
-      mediaDir: "./media/"
+      mediaDir: "./media/",
+      nicknameKey: "pop_viewer_nickname",
+      nicknamePromptedKey: "pop_viewer_nickname_prompted",
+      nicknameToken: "@@"
     };
 
     let messages = [];
@@ -285,6 +377,32 @@
     const tagRe = /\[(사진|이모티콘|동영상)\s*:\s*([^\]]+)\]/g;
 
     const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+    function getNickname() {
+      return (localStorage.getItem(CONFIG.nicknameKey) || "").trim();
+    }
+
+    function applyNickname(str) {
+      const nick = getNickname();
+      return nick ? String(str).replaceAll(CONFIG.nicknameToken, nick) : String(str);
+    }
+
+    function updateNickButton() {
+      const nick = getNickname();
+      document.getElementById("openNickBtn").textContent = nick ? `닉네임: ${nick}` : "닉네임 설정";
+    }
+
+    function openNickModal() {
+      const modal = document.getElementById("nickModal");
+      const input = document.getElementById("nickInput");
+      input.value = getNickname();
+      modal.classList.add("open");
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeNickModal() {
+      document.getElementById("nickModal").classList.remove("open");
+    }
 
     function getTogetherDays(startIso) {
       const [y, m, d] = startIso.split("-").map(Number);
@@ -298,6 +416,7 @@
     document.getElementById("bgLayer").style.backgroundImage = `url("${CONFIG.bg}")`;
     document.getElementById("roomTitle").textContent = CONFIG.roomName;
     document.getElementById("roomSub").textContent = `함께한지 ${getTogetherDays(CONFIG.startDate)}일`;
+    updateNickButton();
 
     function parseTxt(text) {
       const out = [];
@@ -321,7 +440,7 @@
       let html = "", last = 0, m;
       tagRe.lastIndex = 0;
       while ((m = tagRe.exec(raw)) !== null) {
-        if (m.index > last) html += esc(raw.slice(last, m.index));
+        if (m.index > last) html += esc(applyNickname(raw.slice(last, m.index)));
         const kind = m[1];
         const fileName = m[2].trim();
         const src = CONFIG.mediaDir + encodeURIComponent(fileName);
@@ -333,14 +452,14 @@
         }
         last = tagRe.lastIndex;
       }
-      if (last < raw.length) html += esc(raw.slice(last));
+      if (last < raw.length) html += esc(applyNickname(raw.slice(last)));
       return html;
     }
 
     function render() {
       const q = document.getElementById("quickSearch").value.trim().toLowerCase();
       const stream = document.getElementById("chatStream");
-      const items = messages.filter(i => i.type === "date" ? !q : (!q || i.text.toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
+      const items = messages.filter(i => i.type === "date" ? !q : (!q || applyNickname(i.text).toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
       document.getElementById("roomSub").textContent = `함께한지 ${getTogetherDays(CONFIG.startDate)}일`;
 
       if (!items.length) {
@@ -389,11 +508,36 @@
       }
     }
 
+    document.getElementById("openNickBtn").addEventListener("click", openNickModal);
+    document.getElementById("skipNickBtn").addEventListener("click", () => {
+      localStorage.setItem(CONFIG.nicknamePromptedKey, "1");
+      closeNickModal();
+    });
+    document.getElementById("nickForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = document.getElementById("nickInput").value.trim();
+      if (val) {
+        localStorage.setItem(CONFIG.nicknameKey, val);
+      } else {
+        localStorage.removeItem(CONFIG.nicknameKey);
+      }
+      localStorage.setItem(CONFIG.nicknamePromptedKey, "1");
+      updateNickButton();
+      closeNickModal();
+      render();
+    });
+    document.getElementById("nickModal").addEventListener("click", (e) => {
+      if (e.target.id === "nickModal") closeNickModal();
+    });
+
     document.getElementById("quickSearch").addEventListener("input", render);
     document.getElementById("searchForm").addEventListener("submit", (e) => { e.preventDefault(); render(); });
     document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("quickSearch").value = ""; render(); });
 
     loadArchive();
+    if (!localStorage.getItem(CONFIG.nicknamePromptedKey)) {
+      openNickModal();
+    }
   </script>
 </body>
 </html>
