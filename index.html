@@ -136,10 +136,13 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      max-width: calc(100% - 46px);
+      flex: 1;
+      min-width: 0;
+      max-width: calc(100% - 42px);
     }
     .sender-row {
       display: flex;
+      flex-wrap: nowrap;
       align-items: center;
       gap: 5px;
       font-size: 12px;
@@ -147,12 +150,18 @@
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
       margin-bottom: 1px;
     }
-    .sender-name { font-weight: 700; color: #fff; }
+    .sender-name {
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+    }
     .header-time {
       font-size: 11px;
-      color: rgba(255, 255, 255, 0.85);
+      color: rgba(255, 255, 255, 0.92);
       margin-left: 2px;
       font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .bubble-row {
       display: flex;
@@ -470,12 +479,11 @@
       let html = "", group = null;
       const flush = () => {
         if (!group) return;
-        const firstTime = group.msgs.find(m => m.time)?.time || "";
         const rows = group.msgs.map((msg) => {
           const isMediaOnly = /^\s*\[(?:사진|이모티콘|동영상)\s*:[^\]]+\]\s*$/.test(msg.text);
           return `<div class="bubble-row"><div class="bubble${isMediaOnly ? " media-only" : ""}">${renderBody(msg.text)}</div></div>`;
         }).join("");
-        html += `<div class="group"><img class="avatar" src="${CONFIG.avatar}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span>${firstTime ? `<span class="header-time">${esc(firstTime)}</span>` : ""}</div>${rows}</div></div>`;
+        html += `<div class="group"><img class="avatar" src="${CONFIG.avatar}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span>${group.time ? `<span class="header-time">${esc(group.time)}</span>` : ""}</div>${rows}</div></div>`;
         group = null;
       };
 
@@ -484,9 +492,9 @@
           flush();
           html += `<div class="date-pill">${esc(it.date)}</div>`;
         } else {
-          if (!group || group.sender !== it.sender || group.date !== it.date) {
+          if (!group || group.sender !== it.sender || group.date !== it.date || group.time !== it.time) {
             flush();
-            group = { sender: it.sender, date: it.date, msgs: [it] };
+            group = { sender: it.sender, date: it.date, time: it.time, msgs: [it] };
           } else {
             group.msgs.push(it);
           }
