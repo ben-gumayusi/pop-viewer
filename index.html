@@ -197,4 +197,162 @@
     }
     .chip-btn {
       padding: 7px 12px;
-      border-radius: 9
+      border-radius: 999px;
+      border: 1px solid #d0d5dd;
+      background: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .empty-hint {
+      margin: 40px auto;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(20, 22, 26, 0.72);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-layer" id="bgLayer"></div>
+  <div class="phone-shell">
+    <header class="top-bar">
+      <div class="top-left">
+        <div class="room-meta">
+          <div class="room-title">
+            <span id="roomTitle">HLE_Gumayusi</span>
+            <span style="font-size:12px;opacity:.8;">⌄</span>
+          </div>
+          <div class="room-sub" id="roomSub">함께한지 370일</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="chat-stream" id="chatStream">
+      <div class="empty-hint">대화를 불러오는 중...</div>
+    </main>
+
+    <form class="bottom-bar" id="searchForm">
+      <input class="search-pill" type="text" id="quickSearch" placeholder="메시지 검색..." />
+      <button class="chip-btn" type="button" id="clearSearchBtn">초기화</button>
+    </form>
+  </div>
+
+  <script>
+    const CONFIG = {
+      roomName: "HLE_Gumayusi",
+      subText: "함께한지 370일",
+      bg: "./bg.jpg",
+      avatar: "./avatar.jpg",
+      chatFile: "./chat.txt",
+      mediaDir: "./media/"
+    };
+
+    let messages = [];
+    const bracketRe = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
+    const dateRe = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
+    const tagRe = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
+
+    const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+    document.getElementById("bgLayer").style.backgroundImage = `url("${CONFIG.bg}")`;
+    document.getElementById("roomTitle").textContent = CONFIG.roomName;
+
+    function parseTxt(text) {
+      const out = [];
+      let curDate = "날짜 미상";
+      for (const line of text.split(/\r?\n/)) {
+        const dm = line.match(dateRe);
+        if (dm) { curDate = dm[1].trim(); out.push({ type: "date", date: curDate }); continue; }
+        const mm = line.match(bracketRe);
+        if (mm) {
+          out.push({ type: "msg", date: curDate, sender: mm[1].trim(), time: `${mm[2]} ${mm[3]}`, text: mm[4] });
+        } else if (out.length && out[out.length - 1].type === "msg") {
+          out[out.length - 1].text += "\n" + line;
+        } else if (line.trim()) {
+          out.push({ type: "msg", date: curDate, sender: CONFIG.roomName, time: "", text: line });
+        }
+      }
+      return out;
+    }
+
+    function renderBody(raw) {
+      let html = "", last = 0, m;
+      tagRe.lastIndex = 0;
+      while ((m = tagRe.exec(raw)) !== null) {
+        if (m.index > last) html += esc(raw.slice(last, m.index));
+        const kind = m[1];
+        const fileName = m[2].trim();
+        const src = CONFIG.mediaDir + encodeURIComponent(fileName);
+        const cls = kind === "사진" ? "media-photo" : "media-emoji";
+        html += `<img class="${cls}" src="${src}" alt="${esc(fileName)}" loading="lazy" />`;
+        last = tagRe.lastIndex;
+      }
+      if (last < raw.length) html += esc(raw.slice(last));
+      return html;
+    }
+
+    function render() {
+      const q = document.getElementById("quickSearch").value.trim().toLowerCase();
+      const stream = document.getElementById("chatStream");
+      const items = messages.filter(i => i.type === "date" ? !q : (!q || i.text.toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
+      const msgTotal = items.filter(i => i.type === "msg").length;
+      document.getElementById("roomSub").textContent = `${CONFIG.subText} · 메시지 ${msgTotal}개`;
+
+      if (!items.length) {
+        stream.innerHTML = `<div class="empty-hint">표시할 메시지가 없습니다.</div>`;
+        return;
+      }
+
+      let html = "", group = null;
+      const flush = () => {
+        if (!group) return;
+        const rows = group.msgs.map((msg, idx) => {
+          const prevTime = idx > 0 ? group.msgs[idx - 1].time : null;
+          const showTime = msg.time && msg.time !== prevTime;
+          return `<div class="bubble-row"><div class="bubble">${renderBody(msg.text)}</div>${showTime ? `<span class="time-lbl">${esc(msg.time)}</span>` : ""}</div>`;
+        }).join("");
+        html += `<div class="group"><img class="avatar" src="${CONFIG.avatar}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span></div>${rows}</div></div>`;
+        group = null;
+      };
+
+      for (const it of items) {
+        if (it.type === "date") {
+          flush();
+          html += `<div class="date-pill">${esc(it.date)}</div>`;
+        } else {
+          if (!group || group.sender !== it.sender || group.date !== it.date) {
+            flush();
+            group = { sender: it.sender, date: it.date, msgs: [it] };
+          } else {
+            group.msgs.push(it);
+          }
+        }
+      }
+      flush();
+      stream.innerHTML = html;
+    }
+
+    async function loadArchive() {
+      try {
+        const res = await fetch(CONFIG.chatFile, { cache: "no-store" });
+        if (!res.ok) throw new Error("chat.txt를 찾을 수 없습니다.");
+        const txt = await res.text();
+        messages = parseTxt(txt);
+        render();
+      } catch (err) {
+        document.getElementById("chatStream").innerHTML = `<div class="empty-hint">불러오기 실패: ${esc(err.message)}<br>저장소에 <strong>chat.txt</strong> 파일이 올라가 있는지 확인하세요.</div>`;
+      }
+    }
+
+    document.getElementById("quickSearch").addEventListener("input", render);
+    document.getElementById("searchForm").addEventListener("submit", (e) => { e.preventDefault(); render(); });
+    document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("quickSearch").value = ""; render(); });
+
+    loadArchive();
+  </script>
+</body>
+</html>
