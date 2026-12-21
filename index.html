@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat Backup Viewer (사진·이모티콘 지원)</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --kakao: #fee500;
+      --kakao-text: #191919;
+      --text: #222222;
+      --muted: #666666;
+      --border: #e2e5ea;
+      --warn-bg: #fff9db;
+      --warn-border: #ffe066;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--kakao);
+      color: var(--kakao-text);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+    }
+    header h1 { margin: 0; font-size: 17px; }
+    .file-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .file-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.85);
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(0,0,0,0.12);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .file-label input { display: none; }
+
+    .notice {
+      max-width: 960px;
+      margin: 18px auto 12px;
+      padding: 12px 16px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .controls {
+      max-width: 960px;
+      margin: 12px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr 180px auto auto;
+      gap: 10px;
+    }
+    input[type="text"], select, button {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    .meta {
+      max-width: 960px;
+      margin: 0 auto 12px;
+      padding: 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .chat-container {
+      max-width: 960px;
+      margin: 0 auto 48px;
+      padding: 0 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .date-divider {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      background: #e9ecef;
+      padding: 6px 12px;
+      border-radius: 999px;
+      align-self: center;
+      margin: 8px 0;
+    }
+    .msg {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      max-width: 82%;
+    }
+    .msg-head {
+      display: flex;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .sender { font-weight: 700; color: var(--text); }
+    .body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    .chat-photo {
+      display: block;
+      max-width: 320px;
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      margin-top: 6px;
+      border: 1px solid var(--border);
+    }
+    .chat-emoji {
+      display: block;
+      width: 120px;
+      height: auto;
+      margin-top: 6px;
+      border-radius: 8px;
+    }
+    .missing-media {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: #a61e4d;
+      background: #fff0f6;
+      border: 1px dashed #faa2c1;
+      border-radius: 6px;
+    }
+    @media (max-width: 720px) {
+      .controls { grid-template-columns: 1fr; }
+      .msg { max-width: 95%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>채팅 백업 뷰어 (사진·이모티콘 지원)</h1>
+    <div class="file-inputs">
+      <label class="file-label">
+        ① 대화 파일 (.txt / .json)
+        <input type="file" id="fileInput" accept=".txt,.json" />
+      </label>
+      <label class="file-label">
+        ② 사진·이모티콘 파일 선택
+        <input type="file" id="mediaInput" accept="image/*" multiple />
+      </label>
+      <label class="file-label">
+        ③ 미디어 폴더 통째로 선택
+        <input type="file" id="folderInput" webkitdirectory directory multiple />
+      </label>
+    </div>
+  </header>
+
+  <div class="notice">
+    <strong>사용 팁:</strong> 모든 파일은 서버로 전송되지 않고 브라우저 메모리에서만 처리됩니다.<br />
+    대화 내용에 <code>[사진: 파일명.jpg]</code> 또는 <code>[이모티콘: 파일명.png]</code> 형식으로 적어두면, 위에서 불러온 로컬 이미지와 자동으로 매칭되어 표시됩니다.
+  </div>
+
+  <div class="controls">
+    <input type="text" id="searchInput" placeholder="대화 내용·발신자·파일명 검색..." />
+    <select id="senderFilter">
+      <option value="">전체 참여자</option>
+    </select>
+    <button id="exportJsonBtn" type="button">JSON 백업 저장</button>
+    <button id="resetBtn" type="button">초기화</button>
+  </div>
+
+  <div class="meta" id="metaInfo">불러온 메시지가 없습니다. 대화 파일(.txt/.json)과 이미지들을 선택하세요.</div>
+  <main class="chat-container" id="chatContainer"></main>
+
+  <script>
+    let messages = [];
+    // 파일명(소문자) -> ObjectURL 매핑
+    const mediaMap = new Map();
+
+    // PC/모바일 내보내기 및 수기 로그 형식 대응
+    const bracketLineRegex = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
+    const mobileLineRegex = /^(\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:오전|오후)\s*\d{1,2}:\d{2}),\s*(.+?)\s*:\s*(.*)$/;
+    const dateHeaderRegex = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
+
+    // [사진: 파일명] / [이모티콘: 파일명] 태그 파싱 정규식
+    const mediaTagRegex = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
+
+    function parseChatTxt(text) {
+      const lines = text.split(/\r?\n/);
+      const parsed = [];
+      let currentDate = "날짜 미상";
+
+      for (const line of lines) {
+        const dateMatch = line.match(dateHeaderRegex);
+        if (dateMatch) {
+          currentDate = dateMatch[1].trim();
+          parsed.push({ type: "date", date: currentDate });
+          continue;
+        }
+
+        let m = line.match(bracketLineRegex);
+        if (m) {
+          parsed.push({
+            type: "msg",
+            date: currentDate,
+            sender: m[1].trim(),
+            time: `${m[2]} ${m[3]}`,
+            text: m[4]
+          });
+          continue;
+        }
+
+        m = line.match(mobileLineRegex);
+        if (m) {
+          parsed.push({
+            type: "msg",
+            date: m[1].split(",")[0].trim(),
+            sender: m[2].trim(),
+            time: m[1].split(",").slice(1).join(",").trim(),
+            text: m[3]
+          });
+          continue;
+        }
+
+        // 줄바꿈이 포함된 멀티라인 메시지 처리
+        const last = parsed[parsed.length - 1];
+        if (last && last.type === "msg") {
+          last.text += "\n" + line;
+        } else if (line.trim()) {
+          // 헤더 없는 단순 텍스트/태그 줄도 누락 없이 표시
+          parsed.push({
+            type: "msg",
+            date: currentDate,
+            sender: "로그",
+            time: "",
+            text: line
+          });
+        }
+      }
+      return parsed;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function registerMediaFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      for (const file of fileList) {
+        if (!file.type.startsWith("image/")) continue;
+        const key = file.name.trim().toLowerCase();
+        if (mediaMap.has(key)) {
+          URL.revokeObjectURL(mediaMap.get(key));
+        }
+        mediaMap.set(key, URL.createObjectURL(file));
+      }
+      render();
+    }
+
+    function renderMessageBody(rawText) {
+      let result = "";
+      let lastIndex = 0;
+      const text = String(rawText || "");
+      mediaTagRegex.lastIndex = 0;
+
+      let match;
+      while ((match = mediaTagRegex.exec(text)) !== null) {
+        // 태그 앞 일반 텍스트
+        if (match.index > lastIndex) {
+          result += escapeHtml(text.slice(lastIndex, match.index));
+        }
+
+        const kind = match[1]; // "사진" 또는 "이모티콘"
+        const fileName = match[2].trim();
+        const url = mediaMap.get(fileName.toLowerCase());
+
+        if (url) {
+          const cls = kind === "사진" ? "chat-photo" : "chat-emoji";
+          result += `<img class="${cls}" src="${url}" alt="${escapeHtml(fileName)}" title="${escapeHtml(fileName)}" loading="lazy" />`;
+        } else {
+          result += `<span class="missing-media">[${escapeHtml(kind)} 없음: ${escapeHtml(fileName)}]</span>`;
+        }
+
+        lastIndex = mediaTagRegex.lastIndex;
+      }
+
+      // 남은 일반 텍스트
+      if (lastIndex < text.length) {
+        result += escapeHtml(text.slice(lastIndex));
+      }
+      return result;
+    }
+
+    function updateSenderOptions(items) {
+      const select = document.getElementById("senderFilter");
+      const senders = [...new Set(items.filter(i => i.type === "msg").map(i => i.sender))];
+      select.innerHTML = '<option value="">전체 참여자</option>' +
+        senders.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+    }
+
+    function render() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const sender = document.getElementById("senderFilter").value;
+      const container = document.getElementById("chatContainer");
+      const meta = document.getElementById("metaInfo");
+
+      const filtered = messages.filter(item => {
+        if (item.type === "date") return !query && !sender;
+        const matchSender = !sender || item.sender === sender;
+        const matchQuery = !query ||
+          item.text.toLowerCase().includes(query) ||
+          item.sender.toLowerCase().includes(query);
+        return matchSender && matchQuery;
+      });
+
+      const msgCount = filtered.filter(i => i.type === "msg").length;
+      meta.textContent = `표시 중: ${msgCount.toLocaleString()}개 메시지 | 불러온 이미지: ${mediaMap.size.toLocaleString()}개`;
+
+      container.innerHTML = filtered.map(item => {
+        if (item.type === "date") {
+          return `<div class="date-divider">${escapeHtml(item.date)}</div>`;
+        }
+        return `
+          <article class="msg">
+            <div class="msg-head">
+              <span class="sender">${escapeHtml(item.sender)}</span>
+              <span>${escapeHtml(item.date)} ${escapeHtml(item.time)}</span>
+            </div>
+            <div class="body">${renderMessageBody(item.text)}</div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const content = await file.text();
+
+      if (file.name.endsWith(".json")) {
+        const data = JSON.parse(content);
+        messages = Array.isArray(data) ? data : [];
+      } else {
+        messages = parseChatTxt(content);
+      }
+
+      updateSenderOptions(messages);
+      render();
+    });
+
+    document.getElementById("mediaInput").addEventListener("change", (e) => {
+      registerMediaFiles(e.target.files);
+    });
+
+    document.getElementById("folderInput").addEventListener("change", (e) => {
+      registerMediaFiles(e.target.files);
+    });
+
+    document.getElementById("searchInput").addEventListener("input", render);
+    document.getElementById("senderFilter").addEventListener("change", render);
+
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!messages.length) return alert("먼저 백업할 대화 파일을 불러오세요.");
+      const blob = new Blob([JSON.stringify(messages, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `chat-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      messages = [];
+      for (const url of mediaMap.values()) {
+        URL.revokeObjectURL(url);
+      }
+      mediaMap.clear();
+      document.getElementById("fileInput").value = "";
+      document.getElementById("mediaInput").value = "";
+      document.getElementById("folderInput").value = "";
+      document.getElementById("searchInput").value = "";
+      updateSenderOptions([]);
+      render();
+    });
+  </script>
+</body>
+</html>
