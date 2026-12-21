@@ -68,15 +68,6 @@
       color: #fff;
     }
     .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .icon-btn {
-      background: none;
-      border: none;
-      color: #fff;
-      font-size: 18px;
-      cursor: pointer;
-      padding: 4px 6px;
-      border-radius: 8px;
-    }
     .room-meta { line-height: 1.2; }
     .room-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
     .badge {
@@ -92,38 +83,6 @@
       font-weight: 800;
     }
     .room-sub { font-size: 11px; color: rgba(255, 255, 255, 0.8); }
-
-    .drawer {
-      position: relative;
-      z-index: 15;
-      background: rgba(255, 255, 255, 0.96);
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 12px;
-    }
-    .drawer.open { display: flex; }
-    .drawer-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .chip-btn {
-      padding: 6px 9px;
-      border-radius: 8px;
-      border: 1px solid #d0d5dd;
-      background: #fff;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .chip-btn input { display: none; }
-    .drawer input[type="text"], .drawer select {
-      padding: 7px 10px;
-      border-radius: 8px;
-      border: 1px solid #d0d5dd;
-      font-size: 13px;
-      width: 100%;
-    }
-
     .chat-stream {
       position: relative;
       z-index: 5;
@@ -211,14 +170,6 @@
       height: auto;
       border-radius: 10px;
     }
-    .missing {
-      display: inline-block;
-      padding: 4px 8px;
-      border-radius: 8px;
-      background: #fff0f6;
-      color: #a61e4d;
-      font-size: 12px;
-    }
     .bottom-bar {
       position: fixed;
       bottom: 0;
@@ -244,198 +195,6 @@
       font-size: 13px;
       box-shadow: inset 0 0 0 1px #e4e7ec;
     }
-    .empty-hint {
-      margin: 40px auto;
-      padding: 16px;
-      border-radius: 14px;
-      background: rgba(20, 22, 26, 0.72);
-      color: #fff;
-      font-size: 13px;
-      line-height: 1.6;
-      text-align: center;
-    }
-  </style>
-</head>
-<body>
-  <div class="bg-layer" id="bgLayer"></div>
-  <div class="phone-shell">
-    <header class="top-bar">
-      <div class="top-left">
-        <button class="icon-btn" id="toggleDrawerBtn" type="button" title="파일·설정 열기">←</button>
-        <div class="room-meta">
-          <div class="room-title">
-            <span id="roomTitle">HLE_Gumayusi</span>
-            <span style="font-size:12px;opacity:.8;">⌄</span>
-          </div>
-          <div class="room-sub" id="roomSub">백업 뷰어 · 파일 0개</div>
-        </div>
-      </div>
-      <button class="icon-btn" id="menuBtn" type="button" title="파일 불러오기">☰</button>
-    </header>
-
-    <section class="drawer open" id="drawer">
-      <div class="drawer-row">
-        <label class="chip-btn">① 대화 .txt/.json<input type="file" id="chatInput" accept=".txt,.json" /></label>
-        <label class="chip-btn">② 사진·이모티콘 폴더<input type="file" id="mediaFolderInput" webkitdirectory directory multiple /></label>
-        <label class="chip-btn">③ 배경 이미지 변경<input type="file" id="bgInput" accept="image/*" /></label>
-        <label class="chip-btn">④ 프로필 사진 변경<input type="file" id="avatarInput" accept="image/*" /></label>
-        <button class="chip-btn" id="exportBtn" type="button">JSON 저장</button>
-      </div>
-      <div class="drawer-row">
-        <input type="text" id="roomNameInput" placeholder="상단 방 이름 (예: HLE_Gumayusi)" value="HLE_Gumayusi" />
-        <input type="text" id="subTextInput" placeholder="부제 (예: 함께한지 370일)" value="함께한지 370일" />
-      </div>
-    </section>
-
-    <main class="chat-stream" id="chatStream">
-      <div class="empty-hint">
-        배경과 프로필이 기본으로 적용되어 있습니다.<br />
-        위 <strong>① 대화 .txt/.json</strong>과 <strong>② 사진·이모티콘 폴더</strong>를 선택하세요.
-      </div>
-    </main>
-
-    <form class="bottom-bar" id="searchForm">
-      <input class="search-pill" type="text" id="quickSearch" placeholder="메시지 검색..." />
-      <button class="chip-btn" type="button" id="clearSearchBtn">초기화</button>
-    </form>
-  </div>
-
-  <script>
-    // ★ 기본 배경·프로필 파일 이름 (저장소에 올린 파일명과 똑같이 맞추세요)
-    const DEFAULT_BG = "./bg.jpg";
-    const DEFAULT_AVATAR = "./avatar.jpg";
-
-    let messages = [];
-    let avatarUrl = DEFAULT_AVATAR;
-    const mediaMap = new Map();
-    const bracketRe = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
-    const dateRe = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
-    const tagRe = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
-
-    const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-
-    // 페이지 열리자마자 기본 배경 적용
-    document.getElementById("bgLayer").style.backgroundImage = `url("${DEFAULT_BG}")`;
-
-    function parseTxt(text) {
-      const out = [];
-      let curDate = "날짜 미상";
-      for (const line of text.split(/\r?\n/)) {
-        const dm = line.match(dateRe);
-        if (dm) { curDate = dm[1].trim(); out.push({ type: "date", date: curDate }); continue; }
-        const mm = line.match(bracketRe);
-        if (mm) {
-          out.push({ type: "msg", date: curDate, sender: mm[1].trim(), time: `${mm[2]} ${mm[3]}`, text: mm[4] });
-        } else if (out.length && out[out.length - 1].type === "msg") {
-          out[out.length - 1].text += "\n" + line;
-        } else if (line.trim()) {
-          out.push({ type: "msg", date: curDate, sender: "POP", time: "", text: line });
-        }
-      }
-      return out;
-    }
-
-    function renderBody(raw) {
-      let html = "", last = 0, m;
-      tagRe.lastIndex = 0;
-      while ((m = tagRe.exec(raw)) !== null) {
-        if (m.index > last) html += esc(raw.slice(last, m.index));
-        const kind = m[1], name = m[2].trim();
-        const url = mediaMap.get(name.toLowerCase());
-        if (url) {
-          const cls = kind === "사진" ? "media-photo" : "media-emoji";
-          html += `<img class="${cls}" src="${url}" alt="${esc(name)}" loading="lazy" />`;
-        } else {
-          html += `<span class="missing">[${esc(kind)} 없음: ${esc(name)}]</span>`;
-        }
-        last = tagRe.lastIndex;
-      }
-      if (last < raw.length) html += esc(raw.slice(last));
-      return html;
-    }
-
-    function render() {
-      const q = document.getElementById("quickSearch").value.trim().toLowerCase();
-      const stream = document.getElementById("chatStream");
-      const items = messages.filter(i => i.type === "date" ? !q : (!q || i.text.toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
-
-      document.getElementById("roomTitle").textContent = document.getElementById("roomNameInput").value || "POP";
-      const msgTotal = items.filter(i => i.type === "msg").length;
-      document.getElementById("roomSub").textContent = `${document.getElementById("subTextInput").value || ""} · ${msgTotal}개 · 미디어 ${mediaMap.size}`;
-
-      if (!items.length) {
-        stream.innerHTML = `<div class="empty-hint">표시할 메시지가 없습니다.</div>`;
-        return;
-      }
-
-      let html = "";
-      let group = null;
-      const flush = () => {
-        if (!group) return;
-        const rows = group.msgs.map((msg, idx) => {
-          const showTime = idx === group.msgs.length - 1 && msg.time;
-          return `<div class="bubble-row"><div class="bubble">${renderBody(msg.text)}</div>${showTime ? `<span class="time-lbl">${esc(msg.time)}</span>` : ""}</div>`;
-        }).join("");
-        html += `<div class="group"><img class="avatar" src="${avatarUrl}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span></div>${rows}</div></div>`;
-        group = null;
-      };
-
-      for (const it of items) {
-        if (it.type === "date") {
-          flush();
-          html += `<div class="date-pill">${esc(it.date)}</div>`;
-        } else {
-          if (!group || group.sender !== it.sender || group.date !== it.date) {
-            flush();
-            group = { sender: it.sender, date: it.date, msgs: [it] };
-          } else {
-            group.msgs.push(it);
-          }
-        }
-      }
-      flush();
-      stream.innerHTML = html;
-    }
-
-    document.getElementById("chatInput").addEventListener("change", async (e) => {
-      const f = e.target.files?.[0];
-      if (!f) return;
-      const txt = await f.text();
-      messages = f.name.endsWith(".json") ? JSON.parse(txt) : parseTxt(txt);
-      render();
-    });
-    document.getElementById("mediaFolderInput").addEventListener("change", (e) => {
-      for (const f of e.target.files || []) {
-        if (!f.type.startsWith("image/")) continue;
-        const k = f.name.trim().toLowerCase();
-        if (mediaMap.has(k)) URL.revokeObjectURL(mediaMap.get(k));
-        mediaMap.set(k, URL.createObjectURL(f));
-      }
-      render();
-    });
-    document.getElementById("bgInput").addEventListener("change", (e) => {
-      const f = e.target.files?.[0];
-      if (f) document.getElementById("bgLayer").style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
-    });
-    document.getElementById("avatarInput").addEventListener("change", (e) => {
-      const f = e.target.files?.[0];
-      if (f) { avatarUrl = URL.createObjectURL(f); render(); }
-    });
-    document.getElementById("exportBtn").addEventListener("click", () => {
-      if (!messages.length) return;
-      const blob = new Blob([JSON.stringify(messages, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "pop-backup.json";
-      a.click();
-    });
-    for (const id of ["roomNameInput", "subTextInput", "quickSearch"]) {
-      document.getElementById(id).addEventListener("input", render);
-    }
-    document.getElementById("searchForm").addEventListener("submit", (e) => { e.preventDefault(); render(); });
-    document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("quickSearch").value = ""; render(); });
-    document.getElementById("toggleDrawerBtn").addEventListener("click", () => document.getElementById("drawer").classList.toggle("open"));
-    document.getElementById("menuBtn").addEventListener("click", () => document.getElementById("drawer").classList.toggle("open"));
-  </script>
-</body>
-</html>
+    .chip-btn {
+      padding: 7px 12px;
+      border-radius: 9
