@@ -3,416 +3,432 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chat Backup Viewer (사진·이모티콘 지원)</title>
+  <title>POP Archive Viewer</title>
   <style>
     :root {
-      --bg: #f4f5f7;
-      --card: #ffffff;
-      --kakao: #fee500;
-      --kakao-text: #191919;
-      --text: #222222;
-      --muted: #666666;
-      --border: #e2e5ea;
-      --warn-bg: #fff9db;
-      --warn-border: #ffe066;
+      --bg-fallback: #1f2328;
+      --bubble: rgba(255, 255, 255, 0.94);
+      --text: #141414;
+      --muted: rgba(255, 255, 255, 0.85);
+      --pill-bg: rgba(35, 38, 43, 0.58);
+      --border: rgba(0, 0, 0, 0.08);
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      min-height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-      background: var(--bg);
+      background: var(--bg-fallback);
       color: var(--text);
     }
-    header {
-      background: var(--kakao);
-      color: var(--kakao-text);
-      padding: 14px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      border-bottom: 1px solid rgba(0,0,0,0.08);
-    }
-    header h1 { margin: 0; font-size: 17px; }
-    .file-inputs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      font-size: 13px;
-    }
-    .file-label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255,255,255,0.85);
-      padding: 6px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(0,0,0,0.12);
-      cursor: pointer;
-      font-weight: 600;
-    }
-    .file-label input { display: none; }
-
-    .notice {
-      max-width: 960px;
-      margin: 18px auto 12px;
-      padding: 12px 16px;
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-border);
-      border-radius: 10px;
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .controls {
-      max-width: 960px;
-      margin: 12px auto;
-      padding: 0 16px;
-      display: grid;
-      grid-template-columns: 1fr 180px auto auto;
-      gap: 10px;
-    }
-    input[type="text"], select, button {
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--card);
-      font-size: 14px;
-    }
-    button { cursor: pointer; font-weight: 600; }
-    .meta {
-      max-width: 960px;
-      margin: 0 auto 12px;
-      padding: 0 16px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .chat-container {
-      max-width: 960px;
-      margin: 0 auto 48px;
-      padding: 0 16px;
+    .phone-shell {
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      position: relative;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      background: var(--bg-fallback);
+      overflow-x: clip;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
     }
-    .date-divider {
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      background: #e9ecef;
-      padding: 6px 12px;
-      border-radius: 999px;
-      align-self: center;
-      margin: 8px 0;
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      max-width: 480px;
+      margin: 0 auto;
+      background-position: center top;
+      background-size: cover;
+      background-repeat: no-repeat;
+      z-index: 0;
+      pointer-events: none;
     }
-    .msg {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 14px;
-      max-width: 82%;
+    .bg-layer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(15, 17, 20, 0.45) 0%,
+        rgba(15, 17, 20, 0.18) 35%,
+        rgba(15, 17, 20, 0.42) 100%
+      );
     }
-    .msg-head {
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
       display: flex;
-      gap: 8px;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: rgba(24, 26, 30, 0.72);
+      backdrop-filter: blur(10px);
+      color: #fff;
     }
-    .sender { font-weight: 700; color: var(--text); }
-    .body {
-      white-space: pre-wrap;
-      word-break: break-word;
-      line-height: 1.5;
-      font-size: 14px;
-    }
-    .chat-photo {
-      display: block;
-      max-width: 320px;
-      width: 100%;
-      height: auto;
-      border-radius: 10px;
-      margin-top: 6px;
-      border: 1px solid var(--border);
-    }
-    .chat-emoji {
-      display: block;
-      width: 120px;
-      height: auto;
-      margin-top: 6px;
+    .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .icon-btn {
+      background: none;
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px 6px;
       border-radius: 8px;
     }
-    .missing-media {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: #a61e4d;
-      background: #fff0f6;
-      border: 1px dashed #faa2c1;
-      border-radius: 6px;
+    .room-meta { line-height: 1.2; }
+    .room-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #fff;
+      color: #141414;
+      font-size: 10px;
+      font-weight: 800;
     }
-    @media (max-width: 720px) {
-      .controls { grid-template-columns: 1fr; }
-      .msg { max-width: 95%; }
+    .room-sub { font-size: 11px; color: rgba(255, 255, 255, 0.8); }
+
+    .drawer {
+      position: relative;
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.96);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .drawer.open { display: flex; }
+    .drawer-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid #d0d5dd;
+      background: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn input { display: none; }
+    .drawer input[type="text"], .drawer select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #d0d5dd;
+      font-size: 13px;
+      width: 100%;
+    }
+
+    .chat-stream {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      padding: 14px 14px 86px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .date-pill {
+      align-self: center;
+      margin: 12px 0 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: #fff;
+      font-size: 11px;
+      backdrop-filter: blur(4px);
+    }
+    .group {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      object-fit: cover;
+      background: #3a3f47;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+    .group-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: calc(100% - 46px);
+    }
+    .sender-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      margin-bottom: 1px;
+    }
+    .sender-name { font-weight: 700; color: #fff; }
+    .bubble-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .bubble {
+      background: var(--bubble);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+    }
+    .group .bubble-row:first-of-type .bubble { border-top-left-radius: 4px; }
+    .time-lbl {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.88);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+      flex-shrink: 0;
+      padding-bottom: 2px;
+    }
+    .media-photo {
+      display: block;
+      max-width: 260px;
+      width: 100%;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+    .media-emoji {
+      display: block;
+      width: 112px;
+      height: auto;
+      border-radius: 10px;
+    }
+    .missing {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #fff0f6;
+      color: #a61e4d;
+      font-size: 12px;
+    }
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      z-index: 20;
+      padding: 10px 12px;
+      background: rgba(245, 246, 248, 0.94);
+      backdrop-filter: blur(8px);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      border-top: 1px solid var(--border);
+    }
+    .search-pill {
+      flex: 1;
+      border: none;
+      background: #fff;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 13px;
+      box-shadow: inset 0 0 0 1px #e4e7ec;
+    }
+    .empty-hint {
+      margin: 40px auto;
+      padding: 16px;
+      border-radius: 14px;
+      background: rgba(20, 22, 26, 0.72);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
     }
   </style>
 </head>
 <body>
-  <header>
-    <h1>채팅 백업 뷰어 (사진·이모티콘 지원)</h1>
-    <div class="file-inputs">
-      <label class="file-label">
-        ① 대화 파일 (.txt / .json)
-        <input type="file" id="fileInput" accept=".txt,.json" />
-      </label>
-      <label class="file-label">
-        ② 사진·이모티콘 파일 선택
-        <input type="file" id="mediaInput" accept="image/*" multiple />
-      </label>
-      <label class="file-label">
-        ③ 미디어 폴더 통째로 선택
-        <input type="file" id="folderInput" webkitdirectory directory multiple />
-      </label>
-    </div>
-  </header>
+  <div class="bg-layer" id="bgLayer"></div>
+  <div class="phone-shell">
+    <header class="top-bar">
+      <div class="top-left">
+        <button class="icon-btn" id="toggleDrawerBtn" type="button" title="파일·설정 열기">←</button>
+        <div class="room-meta">
+          <div class="room-title">
+            <span id="roomTitle">HLE_Gumayusi</span>
+            <span style="font-size:12px;opacity:.8;">⌄</span>
+          </div>
+          <div class="room-sub" id="roomSub">백업 뷰어 · 파일 0개</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="menuBtn" type="button" title="파일 불러오기">☰</button>
+    </header>
 
-  <div class="notice">
-    <strong>사용 팁:</strong> 모든 파일은 서버로 전송되지 않고 브라우저 메모리에서만 처리됩니다.<br />
-    대화 내용에 <code>[사진: 파일명.jpg]</code> 또는 <code>[이모티콘: 파일명.png]</code> 형식으로 적어두면, 위에서 불러온 로컬 이미지와 자동으로 매칭되어 표시됩니다.
+    <section class="drawer open" id="drawer">
+      <div class="drawer-row">
+        <label class="chip-btn">① 대화 .txt/.json<input type="file" id="chatInput" accept=".txt,.json" /></label>
+        <label class="chip-btn">② 사진·이모티콘 폴더<input type="file" id="mediaFolderInput" webkitdirectory directory multiple /></label>
+        <label class="chip-btn">③ 배경 이미지<input type="file" id="bgInput" accept="image/*" /></label>
+        <label class="chip-btn">④ 프로필 사진<input type="file" id="avatarInput" accept="image/*" /></label>
+        <button class="chip-btn" id="exportBtn" type="button">JSON 저장</button>
+      </div>
+      <div class="drawer-row">
+        <input type="text" id="roomNameInput" placeholder="상단 방 이름 (예: HLE_Gumayusi)" value="HLE_Gumayusi" />
+        <input type="text" id="subTextInput" placeholder="부제 (예: 함께한지 370일)" value="함께한지 370일" />
+      </div>
+    </section>
+
+    <main class="chat-stream" id="chatStream">
+      <div class="empty-hint">
+        위 <strong>① 대화 .txt/.json</strong>과 <strong>② 사진·이모티콘 폴더</strong>를 선택하세요.<br />
+        배경 사진(<strong>③</strong>)과 프로필(<strong>④</strong>)을 넣으면 캡처 화면과 같은 레이아웃으로 표시됩니다.
+      </div>
+    </main>
+
+    <form class="bottom-bar" id="searchForm">
+      <input class="search-pill" type="text" id="quickSearch" placeholder="메시지 검색..." />
+      <button class="chip-btn" type="button" id="clearSearchBtn">초기화</button>
+    </form>
   </div>
-
-  <div class="controls">
-    <input type="text" id="searchInput" placeholder="대화 내용·발신자·파일명 검색..." />
-    <select id="senderFilter">
-      <option value="">전체 참여자</option>
-    </select>
-    <button id="exportJsonBtn" type="button">JSON 백업 저장</button>
-    <button id="resetBtn" type="button">초기화</button>
-  </div>
-
-  <div class="meta" id="metaInfo">불러온 메시지가 없습니다. 대화 파일(.txt/.json)과 이미지들을 선택하세요.</div>
-  <main class="chat-container" id="chatContainer"></main>
 
   <script>
     let messages = [];
-    // 파일명(소문자) -> ObjectURL 매핑
+    let avatarUrl = "";
     const mediaMap = new Map();
+    const bracketRe = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
+    const dateRe = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
+    const tagRe = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
 
-    // PC/모바일 내보내기 및 수기 로그 형식 대응
-    const bracketLineRegex = /^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}:\d{2})\]\s*(.*)$/;
-    const mobileLineRegex = /^(\d{4}년\s*\d{1,2}월\s*\d{1,2}일\s*(?:오전|오후)\s*\d{1,2}:\d{2}),\s*(.+?)\s*:\s*(.*)$/;
-    const dateHeaderRegex = /^-+\s*(\d{4}년\s*\d{1,2}월\s*\d{1,2}일.*?)\s*-+$/;
+    const esc = (s) => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
-    // [사진: 파일명] / [이모티콘: 파일명] 태그 파싱 정규식
-    const mediaTagRegex = /\[(사진|이모티콘)\s*:\s*([^\]]+)\]/g;
-
-    function parseChatTxt(text) {
-      const lines = text.split(/\r?\n/);
-      const parsed = [];
-      let currentDate = "날짜 미상";
-
-      for (const line of lines) {
-        const dateMatch = line.match(dateHeaderRegex);
-        if (dateMatch) {
-          currentDate = dateMatch[1].trim();
-          parsed.push({ type: "date", date: currentDate });
-          continue;
-        }
-
-        let m = line.match(bracketLineRegex);
-        if (m) {
-          parsed.push({
-            type: "msg",
-            date: currentDate,
-            sender: m[1].trim(),
-            time: `${m[2]} ${m[3]}`,
-            text: m[4]
-          });
-          continue;
-        }
-
-        m = line.match(mobileLineRegex);
-        if (m) {
-          parsed.push({
-            type: "msg",
-            date: m[1].split(",")[0].trim(),
-            sender: m[2].trim(),
-            time: m[1].split(",").slice(1).join(",").trim(),
-            text: m[3]
-          });
-          continue;
-        }
-
-        // 줄바꿈이 포함된 멀티라인 메시지 처리
-        const last = parsed[parsed.length - 1];
-        if (last && last.type === "msg") {
-          last.text += "\n" + line;
+    function parseTxt(text) {
+      const out = [];
+      let curDate = "날짜 미상";
+      for (const line of text.split(/\r?\n/)) {
+        const dm = line.match(dateRe);
+        if (dm) { curDate = dm[1].trim(); out.push({ type: "date", date: curDate }); continue; }
+        const mm = line.match(bracketRe);
+        if (mm) {
+          out.push({ type: "msg", date: curDate, sender: mm[1].trim(), time: `${mm[2]} ${mm[3]}`, text: mm[4] });
+        } else if (out.length && out[out.length - 1].type === "msg") {
+          out[out.length - 1].text += "\n" + line;
         } else if (line.trim()) {
-          // 헤더 없는 단순 텍스트/태그 줄도 누락 없이 표시
-          parsed.push({
-            type: "msg",
-            date: currentDate,
-            sender: "로그",
-            time: "",
-            text: line
-          });
+          out.push({ type: "msg", date: curDate, sender: "POP", time: "", text: line });
         }
       }
-      return parsed;
+      return out;
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function registerMediaFiles(fileList) {
-      if (!fileList || !fileList.length) return;
-      for (const file of fileList) {
-        if (!file.type.startsWith("image/")) continue;
-        const key = file.name.trim().toLowerCase();
-        if (mediaMap.has(key)) {
-          URL.revokeObjectURL(mediaMap.get(key));
-        }
-        mediaMap.set(key, URL.createObjectURL(file));
-      }
-      render();
-    }
-
-    function renderMessageBody(rawText) {
-      let result = "";
-      let lastIndex = 0;
-      const text = String(rawText || "");
-      mediaTagRegex.lastIndex = 0;
-
-      let match;
-      while ((match = mediaTagRegex.exec(text)) !== null) {
-        // 태그 앞 일반 텍스트
-        if (match.index > lastIndex) {
-          result += escapeHtml(text.slice(lastIndex, match.index));
-        }
-
-        const kind = match[1]; // "사진" 또는 "이모티콘"
-        const fileName = match[2].trim();
-        const url = mediaMap.get(fileName.toLowerCase());
-
+    function renderBody(raw) {
+      let html = "", last = 0, m;
+      tagRe.lastIndex = 0;
+      while ((m = tagRe.exec(raw)) !== null) {
+        if (m.index > last) html += esc(raw.slice(last, m.index));
+        const kind = m[1], name = m[2].trim();
+        const url = mediaMap.get(name.toLowerCase());
         if (url) {
-          const cls = kind === "사진" ? "chat-photo" : "chat-emoji";
-          result += `<img class="${cls}" src="${url}" alt="${escapeHtml(fileName)}" title="${escapeHtml(fileName)}" loading="lazy" />`;
+          const cls = kind === "사진" ? "media-photo" : "media-emoji";
+          html += `<img class="${cls}" src="${url}" alt="${esc(name)}" loading="lazy" />`;
         } else {
-          result += `<span class="missing-media">[${escapeHtml(kind)} 없음: ${escapeHtml(fileName)}]</span>`;
+          html += `<span class="missing">[${esc(kind)} 없음: ${esc(name)}]</span>`;
         }
-
-        lastIndex = mediaTagRegex.lastIndex;
+        last = tagRe.lastIndex;
       }
-
-      // 남은 일반 텍스트
-      if (lastIndex < text.length) {
-        result += escapeHtml(text.slice(lastIndex));
-      }
-      return result;
-    }
-
-    function updateSenderOptions(items) {
-      const select = document.getElementById("senderFilter");
-      const senders = [...new Set(items.filter(i => i.type === "msg").map(i => i.sender))];
-      select.innerHTML = '<option value="">전체 참여자</option>' +
-        senders.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+      if (last < raw.length) html += esc(raw.slice(last));
+      return html;
     }
 
     function render() {
-      const query = document.getElementById("searchInput").value.trim().toLowerCase();
-      const sender = document.getElementById("senderFilter").value;
-      const container = document.getElementById("chatContainer");
-      const meta = document.getElementById("metaInfo");
+      const q = document.getElementById("quickSearch").value.trim().toLowerCase();
+      const stream = document.getElementById("chatStream");
+      const items = messages.filter(i => i.type === "date" ? !q : (!q || i.text.toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
 
-      const filtered = messages.filter(item => {
-        if (item.type === "date") return !query && !sender;
-        const matchSender = !sender || item.sender === sender;
-        const matchQuery = !query ||
-          item.text.toLowerCase().includes(query) ||
-          item.sender.toLowerCase().includes(query);
-        return matchSender && matchQuery;
-      });
+      document.getElementById("roomTitle").textContent = document.getElementById("roomNameInput").value || "POP";
+      const msgTotal = items.filter(i => i.type === "msg").length;
+      document.getElementById("roomSub").textContent = `${document.getElementById("subTextInput").value || ""} · ${msgTotal}개 · 미디어 ${mediaMap.size}`;
 
-      const msgCount = filtered.filter(i => i.type === "msg").length;
-      meta.textContent = `표시 중: ${msgCount.toLocaleString()}개 메시지 | 불러온 이미지: ${mediaMap.size.toLocaleString()}개`;
+      if (!items.length) {
+        stream.innerHTML = `<div class="empty-hint">표시할 메시지가 없습니다.</div>`;
+        return;
+      }
 
-      container.innerHTML = filtered.map(item => {
-        if (item.type === "date") {
-          return `<div class="date-divider">${escapeHtml(item.date)}</div>`;
+      let html = "";
+      let group = null;
+      const flush = () => {
+        if (!group) return;
+        const rows = group.msgs.map((msg, idx) => {
+          const showTime = idx === group.msgs.length - 1 && msg.time;
+          return `<div class="bubble-row"><div class="bubble">${renderBody(msg.text)}</div>${showTime ? `<span class="time-lbl">${esc(msg.time)}</span>` : ""}</div>`;
+        }).join("");
+        html += `<div class="group"><img class="avatar" src="${avatarUrl || ""}" alt="" /><div class="group-col"><div class="sender-row"><span class="sender-name">${esc(group.sender)}</span><span class="badge">✓</span></div>${rows}</div></div>`;
+        group = null;
+      };
+
+      for (const it of items) {
+        if (it.type === "date") {
+          flush();
+          html += `<div class="date-pill">${esc(it.date)}</div>`;
+        } else {
+          if (!group || group.sender !== it.sender || group.date !== it.date) {
+            flush();
+            group = { sender: it.sender, date: it.date, msgs: [it] };
+          } else {
+            group.msgs.push(it);
+          }
         }
-        return `
-          <article class="msg">
-            <div class="msg-head">
-              <span class="sender">${escapeHtml(item.sender)}</span>
-              <span>${escapeHtml(item.date)} ${escapeHtml(item.time)}</span>
-            </div>
-            <div class="body">${renderMessageBody(item.text)}</div>
-          </article>
-        `;
-      }).join("");
+      }
+      flush();
+      stream.innerHTML = html;
     }
 
-    document.getElementById("fileInput").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const content = await file.text();
-
-      if (file.name.endsWith(".json")) {
-        const data = JSON.parse(content);
-        messages = Array.isArray(data) ? data : [];
-      } else {
-        messages = parseChatTxt(content);
-      }
-
-      updateSenderOptions(messages);
+    document.getElementById("chatInput").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      const txt = await f.text();
+      messages = f.name.endsWith(".json") ? JSON.parse(txt) : parseTxt(txt);
       render();
     });
-
-    document.getElementById("mediaInput").addEventListener("change", (e) => {
-      registerMediaFiles(e.target.files);
+    document.getElementById("mediaFolderInput").addEventListener("change", (e) => {
+      for (const f of e.target.files || []) {
+        if (!f.type.startsWith("image/")) continue;
+        const k = f.name.trim().toLowerCase();
+        if (mediaMap.has(k)) URL.revokeObjectURL(mediaMap.get(k));
+        mediaMap.set(k, URL.createObjectURL(f));
+      }
+      render();
     });
-
-    document.getElementById("folderInput").addEventListener("change", (e) => {
-      registerMediaFiles(e.target.files);
+    document.getElementById("bgInput").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (f) document.getElementById("bgLayer").style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
     });
-
-    document.getElementById("searchInput").addEventListener("input", render);
-    document.getElementById("senderFilter").addEventListener("change", render);
-
-    document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      if (!messages.length) return alert("먼저 백업할 대화 파일을 불러오세요.");
+    document.getElementById("avatarInput").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (f) { avatarUrl = URL.createObjectURL(f); render(); }
+    });
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      if (!messages.length) return;
       const blob = new Blob([JSON.stringify(messages, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `chat-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.href = URL.createObjectURL(blob);
+      a.download = "pop-backup.json";
       a.click();
-      URL.revokeObjectURL(url);
     });
-
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      messages = [];
-      for (const url of mediaMap.values()) {
-        URL.revokeObjectURL(url);
-      }
-      mediaMap.clear();
-      document.getElementById("fileInput").value = "";
-      document.getElementById("mediaInput").value = "";
-      document.getElementById("folderInput").value = "";
-      document.getElementById("searchInput").value = "";
-      updateSenderOptions([]);
-      render();
-    });
+    for (const id of ["roomNameInput", "subTextInput", "quickSearch"]) {
+      document.getElementById(id).addEventListener("input", render);
+    }
+    document.getElementById("searchForm").addEventListener("submit", (e) => { e.preventDefault(); render(); });
+    document.getElementById("clearSearchBtn").addEventListener("click", () => { document.getElementById("quickSearch").value = ""; render(); });
+    document.getElementById("toggleDrawerBtn").addEventListener("click", () => document.getElementById("drawer").classList.toggle("open"));
+    document.getElementById("menuBtn").addEventListener("click", () => document.getElementById("drawer").classList.toggle("open"));
   </script>
 </body>
 </html>
